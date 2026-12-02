@@ -55,6 +55,12 @@ void CombiningEvaluator::get_path_dependent_evaluators(
     for (auto &subevaluator : subevaluators)
         subevaluator->get_path_dependent_evaluators(evals);
 }
+bool CombiningEvaluator::uses_g() const {
+    for (const auto &subevaluator : subevaluators)
+        if (subevaluator->uses_g())
+            return true;
+    return false;
+}
 void add_combining_evaluator_options_to_feature(
     plugins::Feature &feature, const string &description) {
     feature.add_list_option<shared_ptr<TaskIndependentEvaluator>>(
