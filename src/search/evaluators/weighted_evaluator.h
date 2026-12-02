@@ -21,6 +21,9 @@ public:
         EvaluationContext &eval_context) override;
     virtual void get_path_dependent_evaluators(
         std::set<Evaluator *> &evals) override;
+    virtual bool uses_g() const override {
+        return evaluator->uses_g();
+    }
 };
 }
 

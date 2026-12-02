@@ -20,6 +20,10 @@ Evaluator::Evaluator(
       log(utils::get_log_for_verbosity(verbosity)) {
 }
 
+bool Evaluator::uses_g() const {
+    return false;
+}
+
 bool Evaluator::is_safe() const {
     return true;
 }

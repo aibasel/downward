@@ -7,6 +7,7 @@
 
 #include "../algorithms/ordered_set.h"
 #include "../plugins/options.h"
+#include "../plugins/plugin.h"
 #include "../task_utils/successor_generator.h"
 #include "../utils/logging.h"
 
@@ -25,11 +26,13 @@ EagerSearch::EagerSearch(
     const shared_ptr<Evaluator> &f_eval,
     const vector<shared_ptr<Evaluator>> &preferred,
     const shared_ptr<PruningMethod> &pruning,
-    const shared_ptr<Evaluator> &lazy_evaluator, OperatorCost cost_type,
-    int bound, double max_time, const string &description,
-    utils::Verbosity verbosity)
+    const shared_ptr<Evaluator> &lazy_evaluator,
+    ReinsertOnNewG reinsert_on_new_g_mode, OperatorCost cost_type, int bound,
+    double max_time, const string &description, utils::Verbosity verbosity)
     : SearchAlgorithm(task, cost_type, bound, max_time, description, verbosity),
       reopen_closed_nodes(reopen_closed),
+      reinsert_on_new_g_mode(reinsert_on_new_g_mode),
+      reinsert_on_new_g(true),
       open_list(open->create_state_open_list()),
       f_evaluator(f_eval), // default nullptr
       preferred_operator_evaluators(preferred),
@@ -77,6 +80,27 @@ void EagerSearch::initialize() {
     }
 
     path_dependent_evaluators.assign(evals.begin(), evals.end());
+
+    switch (reinsert_on_new_g_mode) {
+    case ReinsertOnNewG::AUTO:
+        /*
+          A cheaper path to an open node can only change its priority if the
+          open list uses g, or if path-dependent evaluators may see a different
+          value through the new parent. Otherwise the reinsertion would only
+          create a duplicate entry (and an additional evaluation).
+        */
+        reinsert_on_new_g =
+            !path_dependent_evaluators.empty() || open_list->uses_g();
+        break;
+    case ReinsertOnNewG::ALWAYS:
+        reinsert_on_new_g = true;
+        break;
+    case ReinsertOnNewG::NEVER:
+        reinsert_on_new_g = false;
+        break;
+    }
+    log << "Reinsert open nodes upon finding cheaper paths: "
+        << (reinsert_on_new_g ? "yes" : "no") << endl;
 
     State initial_state = state_registry.get_initial_state();
     for (Evaluator *evaluator : path_dependent_evaluators) {
@@ -272,9 +296,12 @@ void EagerSearch::generate_successors(const SearchNode &node) {
             if (succ_node.is_open()) {
                 succ_node.update_open_node_parent(
                     node, op, get_adjusted_cost(op));
-                EvaluationContext succ_eval_context(
-                    succ_state, succ_node.get_g(), is_preferred, &statistics);
-                open_list->insert(succ_eval_context, succ_state.get_id());
+                if (reinsert_on_new_g) {
+                    EvaluationContext succ_eval_context(
+                        succ_state, succ_node.get_g(), is_preferred,
+                        &statistics);
+                    open_list->insert(succ_eval_context, succ_state.get_id());
+                }
             } else if (succ_node.is_closed() && reopen_closed_nodes) {
                 /*
                   TODO: It would be nice if we had a way to test
@@ -343,18 +370,33 @@ void add_eager_search_options_to_feature(
     add_search_pruning_options_to_feature(feature);
     // We do not add a lazy_evaluator options here
     // because it is only used for astar but not the other plugins.
+    feature.add_option<ReinsertOnNewG>(
+        "reinsert_on_new_g",
+        "whether to reinsert an open node into the open list when a cheaper "
+        "path to it is found. The parent and g-value are always updated. "
+        "This is independent of reopen_closed, which concerns closed nodes.",
+        "auto");
     add_search_algorithm_options_to_feature(feature, description);
 }
 
 tuple<
     shared_ptr<TaskIndependentPruningMethod>,
-    shared_ptr<TaskIndependentEvaluator>, OperatorCost, int, double, string,
-    utils::Verbosity>
+    shared_ptr<TaskIndependentEvaluator>, ReinsertOnNewG, OperatorCost, int,
+    double, string, utils::Verbosity>
 get_eager_search_arguments_from_options(const plugins::Options &opts) {
     return tuple_cat(
         get_search_pruning_arguments_from_options(opts),
-        make_tuple(opts.get<shared_ptr<TaskIndependentEvaluator>>(
-            "lazy_evaluator", nullptr)),
+        make_tuple(
+            opts.get<shared_ptr<TaskIndependentEvaluator>>(
+                "lazy_evaluator", nullptr),
+            opts.get<ReinsertOnNewG>("reinsert_on_new_g")),
         get_search_algorithm_arguments_from_options(opts));
 }
+
+static plugins::TypedEnumPlugin<ReinsertOnNewG> _reinsert_on_new_g_plugin({
+    {"auto",
+     "reinsert iff the open list depends on g or any evaluator is path-dependent"},
+    {"always", "always reinsert (needed for optimality of A* and weighted A*)"},
+    {"never", "never reinsert (behavior of Fast Downward before 24.06)"},
+});
 }
