@@ -69,6 +69,9 @@ public:
     virtual bool is_safe() const override;
     virtual void get_path_dependent_evaluators(
         set<Evaluator *> &evals) override;
+    virtual bool uses_g() const override {
+        return evaluator->uses_g();
+    }
     virtual bool empty() const override;
     virtual void clear() override;
 };

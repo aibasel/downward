@@ -90,6 +90,18 @@ public:
         std::set<Evaluator *> &evals) = 0;
 
     /*
+      Return true if the order in which this open list returns entries may
+      change when an entry that is already in the open list is inserted again
+      with a smaller g-value. In other words, return true if reinserting an
+      open node upon finding a cheaper path is not a pure duplicate.
+
+      This is the case if any evaluator used for ordering uses the g-value
+      (see Evaluator::uses_g). Implementations must forward to their
+      sublists/evaluators.
+    */
+    virtual bool uses_g() const = 0;
+
+    /*
       Accessor method for only_preferred.
 
       The only use case for this at the moment is for alternation open
