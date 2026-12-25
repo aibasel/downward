@@ -42,6 +42,7 @@ public:
 
     virtual void get_path_dependent_evaluators(
         std::set<Evaluator *> &evals) override;
+    virtual bool uses_g() const override;
 };
 
 extern void add_combining_evaluator_options_to_feature(

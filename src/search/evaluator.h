@@ -38,6 +38,22 @@ public:
     virtual bool is_safe() const;
 
     /*
+      uses_g should return true if the value computed by this evaluator may
+      depend on the g-value of the evaluation context (e.g., GEvaluator, or
+      any evaluator that combines one). It is used to decide whether finding
+      a cheaper path to an already open node can change its priority, i.e.,
+      whether the node must be reinserted into the open list.
+
+      Note that this is different from being path-dependent
+      (get_path_dependent_evaluators), which concerns evaluators that need
+      notifications of state transitions.
+
+      The default implementation returns false. Evaluators whose value
+      depends on g, or that combine evaluators which do, must override it.
+    */
+    virtual bool uses_g() const;
+
+    /*
       get_path_dependent_evaluators should insert all path-dependent
       evaluators that this evaluator directly or indirectly depends on
       into the result set, including itself if necessary.

@@ -16,6 +16,10 @@ public:
     virtual void get_path_dependent_evaluators(
         std::set<Evaluator *> &) override {
     }
+
+    virtual bool uses_g() const override {
+        return true;
+    }
 };
 }
 

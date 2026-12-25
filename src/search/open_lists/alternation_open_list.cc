@@ -36,6 +36,12 @@ public:
     virtual void boost_preferred() override;
     virtual void get_path_dependent_evaluators(
         set<Evaluator *> &evals) override;
+    virtual bool uses_g() const override {
+        for (const auto &sublist : open_lists)
+            if (sublist->uses_g())
+                return true;
+        return false;
+    }
     virtual bool is_dead_end(EvaluationContext &eval_context) const override;
     virtual bool is_reliable_dead_end(
         EvaluationContext &eval_context) const override;

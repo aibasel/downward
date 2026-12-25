@@ -18,8 +18,25 @@ class Feature;
 }
 
 namespace eager_search {
+/*
+  Whether to reinsert an open node into the open list when a cheaper path to it
+  is found (the parent pointer and g-value are always updated).
+    AUTO:   reinsert iff the open list depends on g or there are path-dependent
+            evaluators.
+    ALWAYS: always reinsert (required for optimality of A* and WA*).
+    NEVER:  never reinsert (the behavior of Fast Downward before 24.06).
+  This is orthogonal to reopen_closed, which concerns closed nodes.
+*/
+enum class ReinsertOnNewG {
+    AUTO,
+    ALWAYS,
+    NEVER,
+};
+
 class EagerSearch : public SearchAlgorithm {
     const bool reopen_closed_nodes;
+    const ReinsertOnNewG reinsert_on_new_g_mode;
+    bool reinsert_on_new_g; // resolved from the mode in initialize()
 
     std::unique_ptr<StateOpenList> open_list;
     std::shared_ptr<Evaluator> f_evaluator;
@@ -53,8 +70,9 @@ public:
         const std::vector<std::shared_ptr<Evaluator>> &preferred,
         const std::shared_ptr<PruningMethod> &pruning,
         const std::shared_ptr<Evaluator> &lazy_evaluator,
-        OperatorCost cost_type, int bound, double max_time,
-        const std::string &description, utils::Verbosity verbosity);
+        ReinsertOnNewG reinsert_on_new_g_mode, OperatorCost cost_type,
+        int bound, double max_time, const std::string &description,
+        utils::Verbosity verbosity);
 
     virtual void print_statistics() const override;
 
@@ -66,8 +84,8 @@ extern void add_eager_search_options_to_feature(
     plugins::Feature &feature, const std::string &description);
 extern std::tuple<
     std::shared_ptr<TaskIndependentPruningMethod>,
-    std::shared_ptr<TaskIndependentEvaluator>, OperatorCost, int, double,
-    std::string, utils::Verbosity>
+    std::shared_ptr<TaskIndependentEvaluator>, ReinsertOnNewG, OperatorCost,
+    int, double, std::string, utils::Verbosity>
 get_eager_search_arguments_from_options(const plugins::Options &opts);
 }
 
